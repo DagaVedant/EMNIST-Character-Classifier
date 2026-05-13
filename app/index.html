@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EMNIST Classifier</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Courier New', monospace;
+    background: #0e0e0e;
+    color: #e8e8e8;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #555;
+    margin-bottom: 2.5rem;
+    font-weight: normal;
+  }
+
+  h1 span {
+    color: #c8f542;
+  }
+
+  .app {
+    display: flex;
+    gap: 3rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .canvas-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  canvas {
+    border: 1px solid #2a2a2a;
+    cursor: crosshair;
+    border-radius: 4px;
+    background: #000;
+    touch-action: none;
+  }
+
+  .canvas-hint {
+    font-size: 0.7rem;
+    color: #444;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  button {
+    font-family: 'Courier New', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 0.5rem 1.25rem;
+    border: 1px solid #2a2a2a;
+    background: transparent;
+    color: #888;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+
+  button:hover {
+    border-color: #555;
+    color: #e8e8e8;
+  }
+
+  button.primary {
+    border-color: #c8f542;
+    color: #c8f542;
+  }
+
+  button.primary:hover {
+    background: #c8f542;
+    color: #0e0e0e;
+  }
+
+  .brush-size {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    color: #444;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  input[type=range] {
+    width: 80px;
+    accent-color: #c8f542;
+  }
+
+  /* Results panel */
+  .results-section {
+    width: 260px;
+  }
+
+  .results-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #444;
+    margin-bottom: 1.25rem;
+  }
+
+  .prediction {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .prediction.visible { opacity: 1; }
+
+  .pred-char {
+    font-size: 2rem;
+    font-weight: bold;
+    width: 48px;
+    text-align: center;
+    color: #e8e8e8;
+    flex-shrink: 0;
+  }
+
+  .prediction:first-child .pred-char {
+    font-size: 3rem;
+    color: #c8f542;
+    width: 56px;
+  }
+
+  .pred-bar-wrap {
+    flex: 1;
+  }
+
+  .pred-conf-text {
+    font-size: 0.7rem;
+    color: #555;
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  .pred-bar-bg {
+    height: 4px;
+    background: #1a1a1a;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .pred-bar-fill {
+    height: 100%;
+    background: #2a2a2a;
+    border-radius: 2px;
+    transition: width 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  .prediction:first-child .pred-bar-fill {
+    background: #c8f542;
+  }
+
+  .status {
+    font-size: 0.7rem;
+    color: #444;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 1.5rem;
+    min-height: 1rem;
+  }
+
+  .status.error { color: #e24b4a; }
+  .status.ok    { color: #c8f542; }
+
+  /* Server check banner */
+  .server-status {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #444;
+  }
+
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #444;
+  }
+
+  .dot.connected { background: #c8f542; }
+  .dot.error     { background: #e24b4a; }
+</style>
+</head>
+<body>
+
+<div class="server-status">
+  <div class="dot" id="dot"></div>
+  <span id="server-label">checking server...</span>
+</div>
+
+<h1>EMNIST <span>Classifier</span></h1>
+
+<div class="app">
+
+  <div class="canvas-section">
+    <canvas id="canvas" width="280" height="280"></canvas>
+    <div class="canvas-hint">Draw a digit or letter</div>
+    <div class="controls">
+      <div class="brush-size">
+        <span>Size</span>
+        <input type="range" id="brushSize" min="8" max="32" value="18">
+      </div>
+      <button id="clearBtn">Clear</button>
+      <button class="primary" id="predictBtn">Classify ↗</button>
+    </div>
+  </div>
+
+  <div class="results-section">
+    <div class="results-label">Top predictions</div>
+
+    <div id="pred0" class="prediction">
+      <div class="pred-char" id="char0">—</div>
+      <div class="pred-bar-wrap">
+        <div class="pred-conf-text" id="conf0">—</div>
+        <div class="pred-bar-bg"><div class="pred-bar-fill" id="bar0" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div id="pred1" class="prediction">
+      <div class="pred-char" id="char1">—</div>
+      <div class="pred-bar-wrap">
+        <div class="pred-conf-text" id="conf1">—</div>
+        <div class="pred-bar-bg"><div class="pred-bar-fill" id="bar1" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div id="pred2" class="prediction">
+      <div class="pred-char" id="char2">—</div>
+      <div class="pred-bar-wrap">
+        <div class="pred-conf-text" id="conf2">—</div>
+        <div class="pred-bar-bg"><div class="pred-bar-fill" id="bar2" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div id="pred3" class="prediction">
+      <div class="pred-char" id="char3">—</div>
+      <div class="pred-bar-wrap">
+        <div class="pred-conf-text" id="conf3">—</div>
+        <div class="pred-bar-bg"><div class="pred-bar-fill" id="bar3" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div id="pred4" class="prediction">
+      <div class="pred-char" id="char4">—</div>
+      <div class="pred-bar-wrap">
+        <div class="pred-conf-text" id="conf4">—</div>
+        <div class="pred-bar-bg"><div class="pred-bar-fill" id="bar4" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="status" id="status">draw something, then click classify</div>
+  </div>
+
+</div>
+
+<script>
+const canvas     = document.getElementById("canvas");
+const ctx        = canvas.getContext("2d");
+const clearBtn   = document.getElementById("clearBtn");
+const predictBtn = document.getElementById("predictBtn");
+const brushInput = document.getElementById("brushSize");
+const statusEl   = document.getElementById("status");
+const dot        = document.getElementById("dot");
+const serverLbl  = document.getElementById("server-label");
+
+const SERVER = "http://localhost:5000";
+
+let drawing  = false;
+let brushSize = 18;
+
+// ── Canvas setup ─────────────────────────────────────────────────────────────
+ctx.fillStyle = "#000";
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.strokeStyle = "#fff";
+ctx.lineWidth   = brushSize;
+ctx.lineCap     = "round";
+ctx.lineJoin    = "round";
+
+brushInput.addEventListener("input", () => {
+  brushSize = parseInt(brushInput.value);
+  ctx.lineWidth = brushSize;
+});
+
+function getPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const src  = e.touches ? e.touches[0] : e;
+  return {
+    x: (src.clientX - rect.left) * (canvas.width  / rect.width),
+    y: (src.clientY - rect.top)  * (canvas.height / rect.height),
+  };
+}
+
+canvas.addEventListener("mousedown",  e => { drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); });
+canvas.addEventListener("mousemove",  e => { if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+canvas.addEventListener("mouseup",    () => { drawing = false; });
+canvas.addEventListener("mouseleave", () => { drawing = false; });
+
+canvas.addEventListener("touchstart",  e => { e.preventDefault(); drawing = true; ctx.beginPath(); const p = getPos(e); ctx.moveTo(p.x, p.y); }, { passive: false });
+canvas.addEventListener("touchmove",   e => { e.preventDefault(); if (!drawing) return; const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); }, { passive: false });
+canvas.addEventListener("touchend",    () => { drawing = false; });
+
+// ── Clear ─────────────────────────────────────────────────────────────────────
+clearBtn.addEventListener("click", () => {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth   = brushSize;
+  for (let i = 0; i < 5; i++) {
+    document.getElementById(`char${i}`).textContent = "—";
+    document.getElementById(`conf${i}`).textContent = "—";
+    document.getElementById(`bar${i}`).style.width = "0%";
+    document.getElementById(`pred${i}`).classList.remove("visible");
+  }
+  setStatus("", "");
+});
+
+// ── Classify ──────────────────────────────────────────────────────────────────
+predictBtn.addEventListener("click", classify);
+
+async function classify() {
+  setStatus("classifying...", "");
+  predictBtn.disabled = true;
+
+  const imageData = canvas.toDataURL("image/png");
+
+  try {
+    const res = await fetch(`${SERVER}/predict`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: imageData }),
+    });
+
+    if (!res.ok) throw new Error(`Server error: ${res.status}`);
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+
+    data.predictions.forEach((p, i) => {
+      document.getElementById(`char${i}`).textContent = p.label;
+      document.getElementById(`conf${i}`).textContent = `${p.confidence}%`;
+      document.getElementById(`bar${i}`).style.width  = `${p.confidence}%`;
+      setTimeout(() => document.getElementById(`pred${i}`).classList.add("visible"), i * 60);
+    });
+
+    setStatus("done", "ok");
+
+  } catch (err) {
+    setStatus(`error: ${err.message}`, "error");
+    console.error(err);
+  } finally {
+    predictBtn.disabled = false;
+  }
+}
+
+function setStatus(msg, cls) {
+  statusEl.textContent  = msg;
+  statusEl.className    = "status" + (cls ? ` ${cls}` : "");
+}
+
+// ── Server health check ───────────────────────────────────────────────────────
+async function checkServer() {
+  try {
+    const res = await fetch(`${SERVER}/health`, { signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      dot.className        = "dot connected";
+      serverLbl.textContent = "server connected";
+      return;
+    }
+  } catch {}
+  dot.className        = "dot error";
+  serverLbl.textContent = "server offline — run server.py";
+}
+
+checkServer();
+setInterval(checkServer, 10000);
+</script>
+</body>
+</html>

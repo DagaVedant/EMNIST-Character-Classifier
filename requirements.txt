@@ -1,0 +1,23 @@
+# Core
+torch>=2.1.0
+torchvision>=0.16.0
+
+# Config
+pyyaml>=6.0
+
+# Experiment tracking
+wandb>=0.16.0
+
+# Evaluation
+scikit-learn>=1.3.0
+numpy>=1.24.0
+
+# Web app / inference server
+flask>=3.0.0
+flask-cors>=4.0.0
+pillow>=10.0.0
+
+# Notebook
+jupyter>=1.0.0
+matplotlib>=3.7.0
+seaborn>=0.12.0

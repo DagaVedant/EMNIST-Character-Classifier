@@ -1,0 +1,39 @@
+# EMNIST Classifier — Configuration
+# Edit this file to change hyperparameters without touching any code.
+
+project:
+  name: "emnist-classifier"
+  notes: "CNN trained on EMNIST Balanced (47 classes)"
+
+data:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  split: "balanced"         # EMNIST split — balanced = 47 classes
+  num_classes: 47
+  num_workers: 2            # dataloader workers; increase if CPU allows
+  val_split: 0.1            # fraction of training data used for validation
+
+training:
+  epochs: 15
+  batch_size: 128           # safe for GTX 1650 (4GB VRAM)
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  scheduler:
+    patience: 3             # epochs to wait before reducing LR
+    factor: 0.5             # multiply LR by this when reducing
+
+model:
+  conv_channels: [32, 64]   # output channels for each conv block
+  fc_hidden: 512            # hidden size of the fully-connected layer
+  dropout_conv: 0.25
+  dropout_fc: 0.5
+
+checkpoints:
+  dir: "checkpoints"
+  save_best_only: true
+  filename: "best_model.pth"
+
+wandb:
+  enabled: true
+  project: "emnist-classifier"
+  log_interval: 50          # log training loss every N batches
