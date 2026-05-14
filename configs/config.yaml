@@ -14,12 +14,12 @@ data:
   val_split: 0.1            # fraction of training data used for validation
 
 training:
-  epochs: 15
+  epochs: 40
   batch_size: 128           # safe for GTX 1650 (4GB VRAM)
   learning_rate: 0.001
   weight_decay: 0.0001
   scheduler:
-    patience: 3             # epochs to wait before reducing LR
+    patience: 5             # epochs to wait before reducing LR
     factor: 0.5             # multiply LR by this when reducing
 
 model:
