@@ -17,33 +17,26 @@ EMNIST_LABELS = (
     list("ABCDEFGHIJKLMNOPQRSTUVWXYZabdefghnqrt")
 )
 
-# EMNIST images are transposed relative to normal orientation — we fix that.
-def _fix_emnist(img):
-    """Rotate + flip to get correct upright orientation."""
-    import torchvision.transforms.functional as F
-    return F.hflip(F.rotate(img, -90))
-
-
 def get_transforms(train: bool = True) -> transforms.Compose:
     """
     Returns the transform pipeline for train or test/val splits.
+    NO orientation fix — we train on raw EMNIST orientation so the server
+    can apply the same inverse transform to match what the user draws.
     Training adds mild augmentation to improve generalization.
     """
     base = [
-        transforms.Lambda(_fix_emnist),
         transforms.ToTensor(),
-        transforms.Normalize((0.1307,), (0.3081,)),   # standard MNIST-family stats
+        transforms.Normalize((0.1307,), (0.3081,)),
     ]
 
     if train:
         augmentation = [
             transforms.RandomAffine(
-                degrees=10,          # slight rotation
+                degrees=10,
                 translate=(0.05, 0.05),
                 scale=(0.9, 1.1),
             ),
         ]
-        # Insert augmentation before ToTensor
         return transforms.Compose(augmentation + base)
 
     return transforms.Compose(base)

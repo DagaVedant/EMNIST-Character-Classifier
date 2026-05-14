@@ -20,6 +20,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 import torch
 from torchvision import transforms
+import torchvision.transforms.functional as F
 from PIL import Image
 import numpy as np
 import base64
@@ -60,7 +61,12 @@ transform = transforms.Compose([
 ])
 
 def preprocess_canvas(image_data_url: str) -> torch.Tensor:
-    """Convert a base64 canvas PNG to a model-ready tensor."""
+    """
+    Convert a base64 canvas PNG to a model-ready tensor.
+    Must match the exact preprocessing applied in dataset.py during training.
+    The EMNIST orientation fix in dataset.py is: hflip(rotate(img, -90))
+    The inverse (to go from normal drawing to EMNIST space) is: rotate(hflip(x), 90)
+    """
     # Strip the data URL header
     header, data = image_data_url.split(",", 1)
     image_bytes = base64.b64decode(data)
@@ -71,24 +77,29 @@ def preprocess_canvas(image_data_url: str) -> torch.Tensor:
     background.paste(image, mask=image.split()[3])
     image = background.convert("L")
 
-    # EMNIST expects white-on-black (inverted from normal drawing)
-    image = Image.fromarray(255 - np.array(image))
-
-    # Crop to bounding box of the drawn content, then add padding
+    # Canvas draws white on black — invert so drawn pixels are bright
     arr = np.array(image)
+
+    # Crop to bounding box + padding
     rows = np.any(arr > 10, axis=1)
     cols = np.any(arr > 10, axis=0)
     if rows.any() and cols.any():
         rmin, rmax = np.where(rows)[0][[0, -1]]
         cmin, cmax = np.where(cols)[0][[0, -1]]
-        pad = 4
+        pad = 6
         rmin = max(0, rmin - pad)
         rmax = min(arr.shape[0] - 1, rmax + pad)
         cmin = max(0, cmin - pad)
         cmax = min(arr.shape[1] - 1, cmax + pad)
         image = Image.fromarray(arr[rmin:rmax+1, cmin:cmax+1])
 
+    # Apply the EMNIST orientation transform to the drawing so it matches
+    # what the model was trained on (raw EMNIST = rotated -90 then hflipped)
+    image = F.rotate(image, -90)
+    image = F.hflip(image)
+
     return transform(image).unsqueeze(0).to(device)
+
 
 # ── API endpoint ─────────────────────────────────────────────────────────────
 @app.route("/predict", methods=["POST"])

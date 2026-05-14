@@ -10,7 +10,7 @@ data:
   processed_dir: "data/processed"
   split: "balanced"         # EMNIST split — balanced = 47 classes
   num_classes: 47
-  num_workers: 2            # dataloader workers; increase if CPU allows
+  num_workers: 0            # dataloader workers; increase if CPU allows
   val_split: 0.1            # fraction of training data used for validation
 
 training:
